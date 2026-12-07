@@ -9,6 +9,7 @@ resource "aws_vpc" "main" {
   tags = { Name = "wordpress-lab-vpc" }
 }
 
+# ---------- Public Subnets (untuk ALB & EC2) ----------
 resource "aws_subnet" "public" {
   count                   = 2
   vpc_id                  = aws_vpc.main.id
@@ -36,4 +37,25 @@ resource "aws_route_table_association" "public" {
   count          = 2
   subnet_id      = aws_subnet.public[count.index].id
   route_table_id = aws_route_table.public.id
+}
+
+# ---------- Private Subnets (untuk RDS) ----------
+resource "aws_subnet" "private" {
+  count             = 2
+  vpc_id            = aws_vpc.main.id
+  cidr_block        = "10.0.${count.index + 11}.0/24"  # 10.0.11.0/24, 10.0.12.0/24
+  availability_zone = data.aws_availability_zones.available.names[count.index]
+  tags = { Name = "wordpress-lab-private-${count.index + 1}" }
+}
+
+resource "aws_route_table" "private" {
+  vpc_id = aws_vpc.main.id
+  # Tidak ada route ke 0.0.0.0/0 — RDS tidak butuh internet
+  tags = { Name = "wordpress-lab-private-rt" }
+}
+
+resource "aws_route_table_association" "private" {
+  count          = 2
+  subnet_id      = aws_subnet.private[count.index].id
+  route_table_id = aws_route_table.private.id
 }
